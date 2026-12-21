@@ -1,0 +1,56 @@
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+*.jar
+*.war
+*.ear
+
+# Gradle
+.gradle/
+build/
+**/build/
+!src/**/build/
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/dictionaries
+.idea/**/shelf
+.idea/**/libraries
+.idea/**/gradle.xml
+.idea/**/navEditor.xml
+.idea/**/assetWizardSettings.xml
+.idea/caches/
+.idea/modules.xml
+.idea/vcs.xml
+.DS_Store
+Thumbs.db
+
+# Local SDK paths & secrets (never commit)
+local.properties
+
+# Keystores & signing credentials
+*.jks
+*.keystore
+*.p12
+*.key
+
+# External native build / CMake
+.cxx/
+.externalNativeBuild/
+
+# Compose / Kotlin compiler & test artifacts
+*.orig
+*.log
+captures/
+hs_err_pid*
+replay_pid*
+
+# Profiler / coverage
+*.hprof
+*.trace
