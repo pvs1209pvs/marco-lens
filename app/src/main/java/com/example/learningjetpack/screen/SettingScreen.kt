@@ -34,24 +34,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.learningjetpack.data.GoalResponse
 import com.example.learningjetpack.data.NutritionGoal
+import com.example.learningjetpack.data.Target
 
 
 @Composable
 fun SettingScreen(
-    selectedGoal: NutritionGoal,
-    selectedCalories: Int,
-    selectedProtein: Int,
-    nutritionGoals: List<NutritionGoal>,
+    selectedGoal: GoalResponse,
+    goals: List<NutritionGoal>,
     calorieValues: List<Int>,
     proteinValues: List<Int>,
-    onGoalSelected: (NutritionGoal) -> Unit,
+    onGoalSelected: (Target) -> Unit,
     onCaloriesIncremented: () -> Unit,
     onCaloriesDecremented: () -> Unit,
     onProteinIncremented: () -> Unit,
     onProteinDecremented: () -> Unit,
     onCaloriesQuickSelected: (Int) -> Unit,
     onProteinQuickSelected: (Int) -> Unit,
+    onGoalSaved: () -> Unit,
     onSignOut: () -> Unit,
 ) {
 
@@ -66,7 +67,8 @@ fun SettingScreen(
                 ) {
                     Button(
                         modifier = Modifier.fillMaxWidth(0.75f),
-                        onClick = {}) {
+                        onClick = onGoalSaved
+                    ) {
                         Icon(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = null,
@@ -98,17 +100,17 @@ fun SettingScreen(
             )
 
             Text(text = "Nutrition Goal")
-            nutritionGoals.forEach { nutritionGoal ->
+            goals.forEach { goal ->
                 ListItem(
                     modifier = Modifier.clickable(
-                        onClick = { onGoalSelected.invoke(nutritionGoal) }
+                        onClick = { onGoalSelected.invoke(goal.target) }
                     ),
-                    headlineContent = { Text(text = nutritionGoal.title) },
-                    supportingContent = { Text(text = nutritionGoal.ratio) },
+                    headlineContent = { Text(text = goal.title) },
+                    supportingContent = { Text(text = goal.ratio) },
                     trailingContent = {
                         RadioButton(
-                            selected = nutritionGoal == selectedGoal,
-                            onClick = { onGoalSelected.invoke(nutritionGoal) }
+                            selected = goal.target == selectedGoal.target,
+                            onClick = { onGoalSelected(goal.target) }
                         )
                     }
                 )
@@ -117,7 +119,7 @@ fun SettingScreen(
             Text(text = "Metric Targets")
             MetricTarget(
                 modifier = Modifier.fillMaxWidth(),
-                currentValue = selectedCalories,
+                currentValue = selectedGoal.calories,
                 preDefinedValue = calorieValues,
                 valueUnit = "kcal",
                 onDecrementPressed = onCaloriesDecremented,
@@ -126,7 +128,7 @@ fun SettingScreen(
             )
             MetricTarget(
                 modifier = Modifier.fillMaxWidth(),
-                currentValue = selectedProtein,
+                currentValue = selectedGoal.protein,
                 preDefinedValue = proteinValues,
                 valueUnit = "g",
                 onDecrementPressed = onProteinDecremented,

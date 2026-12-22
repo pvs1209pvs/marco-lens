@@ -223,22 +223,42 @@ fun AppRoot() {
                 val selectedCalories by vm.selectedCalories.collectAsStateWithLifecycle()
                 val selectedProtein by vm.selectedProtein.collectAsStateWithLifecycle()
 
-                SettingScreen(
-                    nutritionGoals = nutritionGoals,
-                    selectedGoal = selectedGoal.value ?: nutritionGoals.first(),
-                    selectedCalories = selectedCalories,
-                    selectedProtein = selectedProtein,
-                    calorieValues = caloriesValues,
-                    proteinValues = proteinValues,
-                    onGoalSelected = { vm.selectGoal(it) },
-                    onCaloriesIncremented = { vm.incrementCalorieGoal() },
-                    onCaloriesDecremented = { vm.decrementCalorieGoal() },
-                    onProteinIncremented = { vm.incrementProteinGoal() },
-                    onProteinDecremented = { vm.decrementProteinGoal() },
-                    onProteinQuickSelected = { vm.proteinQuickSelected(it) },
-                    onCaloriesQuickSelected = { vm.caloriesQuickSelected(it) },
-                    onSignOut = { vm.signOut() }
-                )
+                LaunchedEffect(Unit) {
+                    vm.fetchSelectedGoal()
+                }
+
+                when (val current = selectedGoal) {
+                    is UiState.Success -> {
+                        SettingScreen(
+                            goals = nutritionGoals,
+                            selectedGoal = current.data,
+                            calorieValues = caloriesValues,
+                            proteinValues = proteinValues,
+                            onGoalSelected = { vm.selectGoal(it) },
+                            onCaloriesIncremented = { vm.incrementCalorieGoal() },
+                            onCaloriesDecremented = { vm.decrementCalorieGoal() },
+                            onProteinIncremented = { vm.incrementProteinGoal() },
+                            onProteinDecremented = { vm.decrementProteinGoal() },
+                            onProteinQuickSelected = { vm.proteinQuickSelected(it) },
+                            onCaloriesQuickSelected = { vm.caloriesQuickSelected(it) },
+                            onGoalSaved = {vm.saveGoal()},
+                            onSignOut = { vm.signOut() }
+                        )
+
+                    }
+
+                    UiState.Initial,
+                    UiState.Loading -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+
+                    is UiState.Error -> Text(text = current.message)
+
+                }
+
 
             }
 
