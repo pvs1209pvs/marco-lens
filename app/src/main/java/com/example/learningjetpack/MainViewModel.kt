@@ -10,18 +10,32 @@ import com.example.learningjetpack.data.NutritionGoal
 import com.example.learningjetpack.data.SearchMeal
 import com.example.learningjetpack.data.Target
 import com.example.learningjetpack.repo.MealRepo
+import com.example.learningjetpack.screen.FilterPeriod
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
-
 
     private val _loggedMeals = MutableStateFlow<UiState<List<LoggedMeal>>>(UiState.Initial)
     val loggedMeals = _loggedMeals.asStateFlow()
@@ -73,6 +87,19 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
         MutableStateFlow(UIState(value = AuthState.LOGGED_OUT, isLoading = true))
     val googleAuthState = _googleAuthState.asStateFlow()
 
+    private val _selectedPeriod = MutableStateFlow(FilterPeriod.WEEK_AGO)
+    val selectedPeriod = _selectedPeriod.asStateFlow()
+
+    private var _defaultMeals =
+        MutableStateFlow<UiState<List<SearchMeal>>>(UiState.Initial)
+    val defaultMeals = _defaultMeals.asStateFlow()
+
+
+    init {
+        fetchDefaultMeals()
+        fetchLoggedMeals()
+    }
+
 
     fun fetchSelectedGoal() {
         viewModelScope.launch(Dispatchers.IO) {
@@ -81,23 +108,6 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
             val response = mealRepo.fetchGoal(authUserId)
             _selectedGoal.value = UiState.Success(data = response)
         }
-    }
-
-    fun selectGoal(target: Target) {
-        _selectedGoal.update {
-            val current = it as? UiState.Success ?: return@update it
-            val updated = current.data.copy(target = target)
-            UiState.Success(updated)
-        }
-    }
-
-    private var _defaultMeals =
-        MutableStateFlow<UiState<List<SearchMeal>>>(UiState.Initial)
-    val defaultMeals = _defaultMeals.asStateFlow()
-
-    init {
-        fetchDefaultMeals()
-        fetchLoggedMeals()
     }
 
     fun fetchLoggedMeals() {
@@ -110,6 +120,78 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
                 Log.e("Main View Model -> fetchLoggedMeals", e.message.toString())
                 _loggedMeals.value = UiState.Error(e.message ?: "Something went wrong")
             }
+        }
+    }
+
+    private val zoneId = ZoneId.systemDefault()
+    private val timeZone = TimeZone.of(zoneId.toString())
+
+
+     val range = _selectedPeriod.map {
+
+        val now = LocalDateTime(
+            year = 2026,
+            month = 2,
+            day = 28,
+            hour = 20,
+            minute = 10,
+            second = 10
+        )
+
+        val to = now
+            .date
+            .plus(DatePeriod(days = 1))
+            .atStartOfDayIn(timeZone)
+
+        val from = to
+            .toLocalDateTime(timeZone)
+            .date
+            .minus((DatePeriod(days = it.daysAgo)))
+            .atStartOfDayIn(timeZone)
+
+        from..to
+
+    }
+
+    val x  = range.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null
+    )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val mealsHistory = range
+        .flatMapLatest {
+            flow {
+//                val start = Clock.System.now()
+                Log.i(
+                    "vm",
+                    "${it.start.toLocalDateTime(timeZone)} --> ${
+                        it.endInclusive.toLocalDateTime(
+                            timeZone
+                        )
+                    }"
+                )
+                val response = mealRepo.mealsLogsAgo(it.start, it.endInclusive)
+                emit(UiState.Success(response))
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = UiState.Loading
+        )
+
+
+    fun updateFilterPeriod(period: FilterPeriod) {
+        _selectedPeriod.update { period }
+    }
+
+
+    fun selectGoal(target: Target) {
+        _selectedGoal.update {
+            val current = it as? UiState.Success ?: return@update it
+            val updated = current.data.copy(target = target)
+            UiState.Success(updated)
         }
     }
 

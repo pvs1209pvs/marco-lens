@@ -19,7 +19,7 @@ data class LoggedMealRequest(
     @SerialName("serving_size")
     val servingSize: Double = 1.0,
 
-    val goal:String = "MAINTAIN"
+    val goal: String = "MAINTAIN"
 
 )
 
@@ -40,4 +40,26 @@ data class LoggedMeal(
     @SerialName("created_at")
     val createdAt: Instant
 
-)
+
+) {
+    fun rating(): Double {
+
+        if (meal.calories <= 0.0 || meal.protein <= 0.0) return 1.0
+
+        val proteinSharePct = (meal.protein * 4.0 / meal.calories) * 100.0
+        val targetRange = when (Target.valueOf(goal)) {
+            Target.CUT -> 40.0..60.0
+            Target.MAINTAIN -> 30.0..40.0
+            Target.BULK -> 20.0..30.0
+        }
+
+        val score = when {
+            proteinSharePct in targetRange -> 10.0
+            proteinSharePct < targetRange.start -> 10.0 - (targetRange.start - proteinSharePct) * 0.375
+            else -> 10.0 - (proteinSharePct - targetRange.endInclusive) * 0.375
+        }
+
+        return score.coerceIn(1.0, 10.0)
+    }
+}
+

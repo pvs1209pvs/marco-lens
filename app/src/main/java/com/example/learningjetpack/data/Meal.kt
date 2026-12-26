@@ -27,6 +27,7 @@ data class Meal(
     val createdAt: Instant
 
 ) {
+
 }
 
 

@@ -1,5 +1,6 @@
 package com.example.learningjetpack.repo
 
+import android.util.Log
 import com.example.learningjetpack.SupabaseClient
 import com.example.learningjetpack.data.GoalResponse
 import com.example.learningjetpack.data.LoggedMeal
@@ -7,7 +8,9 @@ import com.example.learningjetpack.data.LoggedMealRequest
 import com.example.learningjetpack.data.Meal
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
 import java.util.UUID
+import kotlin.time.Instant
 
 class MealRepo {
 
@@ -43,7 +46,7 @@ class MealRepo {
             .decodeSingle()
     }
 
-    suspend fun updateGoal(payload: GoalResponse) : GoalResponse{
+    suspend fun updateGoal(payload: GoalResponse): GoalResponse {
         return supabase
             .from("goal")
             .update(payload) {
@@ -54,5 +57,21 @@ class MealRepo {
             }
             .decodeSingle()
 
+    }
+
+    suspend fun mealsLogsAgo(from: Instant, to: Instant): List<LoggedMeal> {
+
+        Log.i("Meal Repo", "$from --> $to")
+
+        return supabase
+            .from("meal_logs")
+            .select(columns = Columns.raw("*, meals(*)")) {
+                filter {
+                    gte("created_at", from)
+                    lte("created_at", to)
+                }
+                order(column = "created_at", order = Order.DESCENDING)
+            }
+            .decodeList<LoggedMeal>()
     }
 }

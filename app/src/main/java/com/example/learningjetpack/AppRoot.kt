@@ -220,8 +220,6 @@ fun AppRoot() {
                 val caloriesValues by vm.calorieValues.collectAsStateWithLifecycle()
                 val proteinValues by vm.proteinValues.collectAsStateWithLifecycle()
                 val selectedGoal by vm.selectedGoal.collectAsStateWithLifecycle()
-                val selectedCalories by vm.selectedCalories.collectAsStateWithLifecycle()
-                val selectedProtein by vm.selectedProtein.collectAsStateWithLifecycle()
 
                 LaunchedEffect(Unit) {
                     vm.fetchSelectedGoal()
@@ -241,7 +239,7 @@ fun AppRoot() {
                             onProteinDecremented = { vm.decrementProteinGoal() },
                             onProteinQuickSelected = { vm.proteinQuickSelected(it) },
                             onCaloriesQuickSelected = { vm.caloriesQuickSelected(it) },
-                            onGoalSaved = {vm.saveGoal()},
+                            onGoalSaved = { vm.saveGoal() },
                             onSignOut = { vm.signOut() }
                         )
 
@@ -263,7 +261,34 @@ fun AppRoot() {
             }
 
             composable<HistoryRoute> {
-                HistoryScreen()
+
+                val history by vm.mealsHistory.collectAsStateWithLifecycle()
+                val selectedPeriod by vm.selectedPeriod.collectAsStateWithLifecycle()
+                val fromTo by vm.x.collectAsStateWithLifecycle()
+
+                when (val current = history) {
+                    is UiState.Success -> {
+                        HistoryScreen(
+                            history = current.data,
+                            selectedPeriod = selectedPeriod,
+                            onFilterSelected = { vm.updateFilterPeriod(it) },
+                            fromTo = fromTo
+                        )
+                    }
+
+                    UiState.Initial,
+                    UiState.Loading -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+
+                    is UiState.Error -> Text(text = current.message)
+
+                }
+
+
             }
 
             composable<LoginRoute> {
