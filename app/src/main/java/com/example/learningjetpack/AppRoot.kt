@@ -38,7 +38,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.learningjetpack.data.SearchMeal
-import com.example.learningjetpack.screen.HomeScreen
+import com.example.learningjetpack.screen.DashboardScreen
 import com.example.learningjetpack.screen.LogMealScreen
 import com.example.learningjetpack.repo.MealRepo
 import com.example.learningjetpack.screen.HistoryScreen
@@ -51,7 +51,7 @@ import kotlin.collections.filter
 data class TopLevelRoute<T : Any>(val route: T, val label: String, val icon: ImageVector)
 
 val topLevelRoutes = listOf(
-    TopLevelRoute(HomeRoute, "Home", Icons.Rounded.Home),
+    TopLevelRoute(DashboardRoute, "Home", Icons.Rounded.Home),
     TopLevelRoute(LogMealRoute, "Log", Icons.Rounded.Create),
     TopLevelRoute(SettingRoute, "Settings", Icons.Rounded.Settings)
 )
@@ -93,47 +93,36 @@ fun AppRoot() {
     val isLoggedIn = sessionStatus is SessionStatus.Authenticated
 
     val start = when (sessionStatus) {
-        is SessionStatus.Authenticated -> HomeRoute
+        is SessionStatus.Authenticated -> DashboardRoute
         is SessionStatus.NotAuthenticated,
         is SessionStatus.RefreshFailure,
         is SessionStatus.Initializing -> LoginRoute
     }
 
-    LaunchedEffect(isLoggedIn) {
-        if (isLoggedIn) {
-            navController.navigate(HomeRoute) {
-                popUpTo<LoginRoute> { inclusive = true }
-                launchSingleTop = true
-            }
-        } else {
-            navController.navigate(LoginRoute) {
-                popUpTo<LoginRoute> { inclusive = true }
-                launchSingleTop = true
-            }
-        }
-    }
 
     Scaffold(
+
         bottomBar = {
-            NavigationBar {
-                topLevelRoutes.forEach { top ->
-                    NavigationBarItem(
-                        selected = currentDestination?.hierarchy
-                            ?.any { it.hasRoute(top.route::class) } == true,
-                        onClick = {
-                            navController.navigate(top.route) {
-                                popUpTo(navController.graph.findStartDestination().id) {
-                                    saveState = true
+            if (isLoggedIn)
+                NavigationBar {
+                    topLevelRoutes.forEach { top ->
+                        NavigationBarItem(
+                            selected = currentDestination?.hierarchy
+                                ?.any { it.hasRoute(top.route::class) } == true,
+                            onClick = {
+                                navController.navigate(top.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
-                        icon = { Icon(top.icon, contentDescription = top.label) },
-                        label = { Text(top.label) }
-                    )
+                            },
+                            icon = { Icon(top.icon, contentDescription = top.label) },
+                            label = { Text(top.label) }
+                        )
+                    }
                 }
-            }
         }
     ) { innerPadding ->
 
@@ -145,14 +134,14 @@ fun AppRoot() {
                 .consumeWindowInsets(innerPadding)
         ) {
 
-            composable<HomeRoute> {
+            composable<DashboardRoute> {
 
                 val loggedMeals by vm.loggedMeals.collectAsStateWithLifecycle()
 
 
                 when (val current = loggedMeals) {
                     is UiState.Success -> {
-                        HomeScreen(
+                        DashboardScreen(
                             loggedMeals = current.data,
                             onSearchBarClick = { navController.navigateTopLevel(LogMealRoute) },
                             onHistoryPressed = { navController.navigate(HistoryRoute) })
@@ -306,6 +295,22 @@ fun AppRoot() {
 
             }
 
+
         }
+
+        LaunchedEffect(isLoggedIn) {
+            if (isLoggedIn) {
+                navController.navigate(DashboardRoute) {
+                    popUpTo<LoginRoute> { inclusive = true }
+                    launchSingleTop = true
+                }
+            } else {
+                navController.navigate(LoginRoute) {
+                    popUpTo<LoginRoute> { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+
     }
 }

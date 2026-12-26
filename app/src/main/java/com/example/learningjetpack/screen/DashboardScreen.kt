@@ -38,13 +38,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.example.learningjetpack.DailyMetric
 import com.example.learningjetpack.data.LoggedMeal
 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
+fun DashboardScreen(
     loggedMeals: List<LoggedMeal>,
     onSearchBarClick: () -> Unit,
     onHistoryPressed: () -> Unit
@@ -55,7 +54,7 @@ fun HomeScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("Dashboard")
+                        Text("Dashboardxx")
                         Text("12th Sept 2026")
                     }
                 }
@@ -203,5 +202,13 @@ fun DailySummary() {
             Text("Efficiency Target < 10 kcal/g")
             Text("28 g remaining")
         }
+    }
+}
+
+@Composable
+fun DailyMetric(label: String, value: String) {
+    Column {
+        Text(label)
+        Text(value)
     }
 }
