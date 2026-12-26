@@ -136,15 +136,20 @@ fun AppRoot() {
 
             composable<DashboardRoute> {
 
-                val loggedMeals by vm.loggedMeals.collectAsStateWithLifecycle()
+                val selectedDate by vm.selectedDate.collectAsStateWithLifecycle()
+                val dailyLogs by vm.dailyLogs.collectAsStateWithLifecycle()
 
-
-                when (val current = loggedMeals) {
+                when (val current = dailyLogs) {
                     is UiState.Success -> {
                         DashboardScreen(
                             loggedMeals = current.data,
                             onSearchBarClick = { navController.navigateTopLevel(LogMealRoute) },
-                            onHistoryPressed = { navController.navigate(HistoryRoute) })
+                            onHistoryPressed = { navController.navigate(HistoryRoute) },
+                            selectedDate = selectedDate,
+                            onTappedSelectedDate = { vm.updateSelectedDate(it) },
+                            onPreviousDateSelected = { vm.updateToPreviousDate() },
+                            onNextDateSelected = { vm.updateToNextDate() }
+                        )
                     }
 
                     UiState.Initial,
@@ -253,7 +258,7 @@ fun AppRoot() {
 
                 val history by vm.mealsHistory.collectAsStateWithLifecycle()
                 val selectedPeriod by vm.selectedPeriod.collectAsStateWithLifecycle()
-                val fromTo by vm.x.collectAsStateWithLifecycle()
+                val fromTo by vm.historyFromTo.collectAsStateWithLifecycle()
 
                 when (val current = history) {
                     is UiState.Success -> {

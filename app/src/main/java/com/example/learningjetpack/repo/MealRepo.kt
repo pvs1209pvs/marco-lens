@@ -74,4 +74,15 @@ class MealRepo {
             }
             .decodeList<LoggedMeal>()
     }
+//
+//    suspend fun dayWiseLoggedMeal(){
+//        supabase
+//            .from("meal_logs")
+//            .select (columns = Columns.raw("*, meals(*)")){
+//                filter {
+//                    eq()
+//                }
+//            }
+//    }
+//
 }

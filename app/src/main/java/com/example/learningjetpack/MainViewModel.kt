@@ -32,8 +32,11 @@ import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 import java.time.ZoneId
 import java.util.UUID
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
 
@@ -74,11 +77,6 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
     val calorieValues = _calorieValues.asStateFlow()
     val proteinValues = _proteinValues.asStateFlow()
 
-    private val _selectedCalories = MutableStateFlow(_calorieValues.value.first())
-    private val _selectedProtein = MutableStateFlow(_proteinValues.value.first())
-
-    val selectedCalories = _selectedCalories.asStateFlow()
-    val selectedProtein = _selectedProtein.asStateFlow()
 
     private val _selectedGoal = MutableStateFlow<UiState<GoalResponse>>(UiState.Initial)
     val selectedGoal = _selectedGoal.asStateFlow()
@@ -123,11 +121,14 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
         }
     }
 
+    private val _selectedDate = MutableStateFlow(Clock.System.todayIn(TimeZone.UTC))
+    val selectedDate = _selectedDate.asStateFlow()
+
     private val zoneId = ZoneId.systemDefault()
     private val timeZone = TimeZone.of(zoneId.toString())
 
 
-     val range = _selectedPeriod.map {
+    val range = _selectedPeriod.map {
 
         val now = LocalDateTime(
             year = 2026,
@@ -153,7 +154,7 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
 
     }
 
-    val x  = range.stateIn(
+    val historyFromTo = range.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null
@@ -163,15 +164,24 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
     val mealsHistory = range
         .flatMapLatest {
             flow {
-//                val start = Clock.System.now()
-                Log.i(
-                    "vm",
-                    "${it.start.toLocalDateTime(timeZone)} --> ${
-                        it.endInclusive.toLocalDateTime(
-                            timeZone
-                        )
-                    }"
-                )
+                // val start = Clock.System.now()
+                val response = mealRepo.mealsLogsAgo(it.start, it.endInclusive)
+                emit(UiState.Success(response))
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = UiState.Loading
+        )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val dailyLogs = _selectedDate
+        .map {
+            val from = it.atStartOfDayIn(TimeZone.UTC)
+            val to = from.plus(1.days)
+            from..to
+        }.flatMapLatest {
+            flow {
                 val response = mealRepo.mealsLogsAgo(it.start, it.endInclusive)
                 emit(UiState.Success(response))
             }
@@ -184,6 +194,19 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
 
     fun updateFilterPeriod(period: FilterPeriod) {
         _selectedPeriod.update { period }
+    }
+
+    fun updateSelectedDate(localDate: kotlinx.datetime.LocalDate) {
+        _selectedDate.update { localDate }
+    }
+
+    fun updateToPreviousDate() {
+        _selectedDate.update { it.minus(DatePeriod(days = 1)) }
+    }
+
+    fun updateToNextDate() {
+        _selectedDate.update { it.plus(DatePeriod(days = 1)) }
+
     }
 
 
