@@ -37,7 +37,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.learningjetpack.data.SearchMeal
 import com.example.learningjetpack.screen.DashboardScreen
 import com.example.learningjetpack.screen.LogMealScreen
 import com.example.learningjetpack.repo.MealRepo
@@ -136,24 +135,28 @@ fun AppRoot() {
 
             composable<DashboardRoute> {
 
-                val selectedDate by vm.selectedDate.collectAsStateWithLifecycle()
-                val dailyLogs by vm.dailyLogs.collectAsStateWithLifecycle()
+                val state by vm.dashboardScreenState.collectAsStateWithLifecycle()
 
-                when (val current = dailyLogs) {
+                LaunchedEffect(Unit) {
+                    vm.fetchSelectedGoal()
+                }
+
+                when (val current = state) {
                     is UiState.Success -> {
                         DashboardScreen(
-                            loggedMeals = current.data,
+                            goal = current.data.goal,
+                            loggedMeals = current.data.loggedMeals,
                             onSearchBarClick = { navController.navigateTopLevel(LogMealRoute) },
                             onHistoryPressed = { navController.navigate(HistoryRoute) },
-                            selectedDate = selectedDate,
+                            selectedDate = current.data.selectedDate,
                             onTappedSelectedDate = { vm.updateSelectedDate(it) },
                             onPreviousDateSelected = { vm.updateToPreviousDate() },
                             onNextDateSelected = { vm.updateToNextDate() }
                         )
                     }
 
-                    UiState.Initial,
-                    UiState.Loading -> Box(
+                    is UiState.Initial,
+                    is UiState.Loading -> Box(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
@@ -169,27 +172,43 @@ fun AppRoot() {
 
             composable<LogMealRoute> {
 
-                val mealsUiState by vm.defaultMeals.collectAsStateWithLifecycle()
+                val loggedMealsScreenState by vm.loggedMealsScreenState.collectAsStateWithLifecycle()
+                val logMealsMutation by vm.logMealsMutation.collectAsStateWithLifecycle()
 
-                when (val current = mealsUiState) {
+                LaunchedEffect(Unit) {
+                    vm.fetchDefaultMeals()
+                }
+
+                when (val current = loggedMealsScreenState) {
                     is UiState.Success -> {
 
                         var query by rememberSaveable { mutableStateOf("") }
-                        val meals: List<SearchMeal> = current.data
+
+                        val meals = current.data.defaultMeal
 
                         val filteredMeals = remember(query, meals) {
                             meals.filter { it.meal.title.contains(query, ignoreCase = true) }
                         }
 
                         LogMealScreen(
-                            query,
+                            goal = current.data.goal,
+                            selectedDate = current.data.selectedDate,
+                            query = query,
                             searchedMeals = filteredMeals,
                             onQueryChange = { newValue -> query = newValue },
-                            onMealsLogged = { vm.logMeals(filteredMeals.filter { it.isSelected }) },
+                            onMealsLogged = {
+                                val selectedMeals = filteredMeals.filter { it.isSelected }
+                                vm.logMeals(selectedMeals)
+                            },
                             onMealAdded = { id -> vm.toggleSelectMeal(id) },
                             onServingSizeIncremented = { id -> vm.incrementServingSize(id) },
                             onServingSizeDecremented = { id -> vm.decrementServingSize(id) },
-                            onBack = { navController.popBackStack() }
+                            onBack = { navController.popBackStack() },
+                            logMealsMutation = logMealsMutation,
+                            onLogMealsMutationComplete = {
+                                navController.popBackStack()
+                                vm.resetLogMealMutation()
+                            }
                         )
 
                     }

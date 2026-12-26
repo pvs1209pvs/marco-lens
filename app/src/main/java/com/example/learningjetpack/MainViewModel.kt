@@ -3,9 +3,10 @@ package com.example.learningjetpack
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.learningjetpack.data.DashboardScreenState
 import com.example.learningjetpack.data.GoalResponse
-import com.example.learningjetpack.data.LoggedMeal
 import com.example.learningjetpack.data.LoggedMealRequest
+import com.example.learningjetpack.data.LoggedMealScreenState
 import com.example.learningjetpack.data.NutritionGoal
 import com.example.learningjetpack.data.SearchMeal
 import com.example.learningjetpack.data.Target
@@ -14,11 +15,13 @@ import com.example.learningjetpack.screen.FilterPeriod
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -40,8 +43,8 @@ import kotlin.time.Duration.Companion.days
 
 class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
 
-    private val _loggedMeals = MutableStateFlow<UiState<List<LoggedMeal>>>(UiState.Initial)
-    val loggedMeals = _loggedMeals.asStateFlow()
+    private val _selectedDate = MutableStateFlow(Clock.System.todayIn(TimeZone.UTC))
+    val selectedDate = _selectedDate.asStateFlow()
 
     private val _nutritionGoals = MutableStateFlow(
         listOf(
@@ -93,12 +96,6 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
     val defaultMeals = _defaultMeals.asStateFlow()
 
 
-    init {
-        fetchDefaultMeals()
-        fetchLoggedMeals()
-    }
-
-
     fun fetchSelectedGoal() {
         viewModelScope.launch(Dispatchers.IO) {
             _selectedGoal.value = UiState.Loading
@@ -108,27 +105,11 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
         }
     }
 
-    fun fetchLoggedMeals() {
-        viewModelScope.launch(Dispatchers.IO) {
-            try {
-                _loggedMeals.value = UiState.Loading
-                val response = mealRepo.getLoggedMeal()
-                _loggedMeals.value = UiState.Success(response)
-            } catch (e: Exception) {
-                Log.e("Main View Model -> fetchLoggedMeals", e.message.toString())
-                _loggedMeals.value = UiState.Error(e.message ?: "Something went wrong")
-            }
-        }
-    }
-
-    private val _selectedDate = MutableStateFlow(Clock.System.todayIn(TimeZone.UTC))
-    val selectedDate = _selectedDate.asStateFlow()
 
     private val zoneId = ZoneId.systemDefault()
     private val timeZone = TimeZone.of(zoneId.toString())
 
-
-    val range = _selectedPeriod.map {
+    val selectedPeriodRange = _selectedPeriod.map {
 
         val now = LocalDateTime(
             year = 2026,
@@ -154,16 +135,17 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
 
     }
 
-    val historyFromTo = range.stateIn(
+    val historyFromTo = selectedPeriodRange.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val mealsHistory = range
+    val mealsHistory = selectedPeriodRange
         .flatMapLatest {
             flow {
+                emit(UiState.Loading)
                 // val start = Clock.System.now()
                 val response = mealRepo.mealsLogsAgo(it.start, it.endInclusive)
                 emit(UiState.Success(response))
@@ -177,11 +159,13 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val dailyLogs = _selectedDate
         .map {
-            val from = it.atStartOfDayIn(TimeZone.UTC)
+            // send local time zone to server
+            val from = it.atStartOfDayIn(TimeZone.currentSystemDefault())
             val to = from.plus(1.days)
             from..to
         }.flatMapLatest {
             flow {
+                emit(UiState.Loading)
                 val response = mealRepo.mealsLogsAgo(it.start, it.endInclusive)
                 emit(UiState.Success(response))
             }
@@ -209,6 +193,8 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
 
     }
 
+    private val _logMealsMutation = MutableStateFlow<UiState<Unit>>(UiState.Initial)
+    val logMealsMutation = _logMealsMutation.asStateFlow()
 
     fun selectGoal(target: Target) {
         _selectedGoal.update {
@@ -221,6 +207,7 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
     fun logMeals(meals: List<SearchMeal>) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
+                _logMealsMutation.value = UiState.Loading
                 val logMeals = meals.map {
                     LoggedMealRequest(
                         userId = UUID.fromString(SupabaseClient.client.auth.currentUserOrNull()?.id),
@@ -230,9 +217,22 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
                     )
                 }
                 mealRepo.logMeals(logMeals)
+                _logMealsMutation.value = UiState.Success(Unit)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
+                _logMealsMutation.value = UiState.Error(e.message ?: "Something went wrong")
                 Log.e("Main View Model -> insertMeals", e.message.toString())
             }
+        }
+    }
+
+    fun resetLogMealMutation() {
+        _logMealsMutation.update {
+            UiState.Initial
+        }
+        _defaultMeals.update {
+            UiState.Initial
         }
     }
 
@@ -249,13 +249,65 @@ class MainViewModel(private val mealRepo: MealRepo) : ViewModel() {
         }
     }
 
+    val loggedMealsScreenState =
+        combine(defaultMeals, selectedGoal, selectedDate) { meals, goal, selectedDate ->
+            when {
+                meals is UiState.Error -> UiState.Error(meals.message)
+                goal is UiState.Error -> UiState.Error(goal.message)
+                meals is UiState.Loading || meals is UiState.Loading -> UiState.Loading
+                meals is UiState.Success && goal is UiState.Success -> {
+                    UiState.Success(
+                        LoggedMealScreenState(
+                            defaultMeal = meals.data,
+                            goal = goal.data,
+                            selectedDate = selectedDate
+                        )
+                    )
+                }
+
+                else -> UiState.Initial
+            }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = UiState.Initial
+        )
+
+
+    val dashboardScreenState = combine(
+        selectedDate,
+        dailyLogs,
+        selectedGoal
+    ) { date, logsState, goalState ->
+        when {
+            logsState is UiState.Error -> UiState.Error(logsState.message)
+            goalState is UiState.Error -> UiState.Error(goalState.message)
+            logsState is UiState.Loading || goalState is UiState.Loading -> UiState.Loading
+            logsState is UiState.Success && goalState is UiState.Success -> {
+                UiState.Success(
+                    DashboardScreenState(
+                        selectedDate = date,
+                        loggedMeals = logsState.data,
+                        goal = goalState.data
+                    )
+                )
+            }
+
+            else -> UiState.Initial
+        }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = UiState.Initial
+    )
+
     fun toggleSelectMeal(id: UUID) {
 
         _defaultMeals.update { searchMealStatus ->
             val current = searchMealStatus as? UiState.Success ?: return@update searchMealStatus
             val updated = current.data.map { meal ->
                 if (meal.meal.id != id) meal
-                else meal.copy(isSelected = !meal.isSelected)
+                else meal.copy(isSelected = !meal.isSelected, servingSize = 1.0)
             }
             UiState.Success(updated)
         }

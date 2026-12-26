@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.learningjetpack.data.LoggedMeal
+import com.example.learningjetpack.data.Target
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -55,8 +56,9 @@ fun HistoryScreen(
 
     val listState = rememberLazyListState()
 
+    // todo: pass selected goal
     val avgRating =
-        history.sumOf { it.rating() * it.servingSize * it.meal.calories } / history.sumOf { it.meal.calories * it.servingSize }
+        history.sumOf { it.meal.rating(Target.BULK) * it.servingSize * it.meal.calories } / history.sumOf { it.meal.calories * it.servingSize }
 
     val kcalToGFormatted = String.format(
         Locale.getDefault(),
@@ -178,7 +180,7 @@ fun HistoryScreen(
                     val formattedItemRating = String.format(
                         Locale.getDefault(),
                         "%.1f",
-                        item.rating()
+                        item.meal.rating(Target.BULK) // todo pass selected goal
                     )
 
                     ListItem(

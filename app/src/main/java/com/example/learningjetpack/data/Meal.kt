@@ -26,7 +26,26 @@ data class Meal(
     @SerialName("created_at")
     val createdAt: Instant
 
-) {
+){
+    fun rating(target: Target): Double {
+
+        if (calories <= 0.0 || protein <= 0.0) return 1.0
+
+        val proteinSharePct = (protein * 4.0 / calories) * 100.0
+        val targetRange = when (target) {
+            Target.CUT -> 40.0..60.0
+            Target.MAINTAIN -> 30.0..40.0
+            Target.BULK -> 20.0..30.0
+        }
+
+        val score = when {
+            proteinSharePct in targetRange -> 10.0
+            proteinSharePct < targetRange.start -> 10.0 - (targetRange.start - proteinSharePct) * 0.375
+            else -> 10.0 - (proteinSharePct - targetRange.endInclusive) * 0.375
+        }
+
+        return score.coerceIn(1.0, 10.0)
+    }
 
 }
 

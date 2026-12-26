@@ -23,13 +23,6 @@ class MealRepo {
             .decodeList<Meal>()
     }
 
-    suspend fun getLoggedMeal(): List<LoggedMeal> {
-        return supabase
-            .from("meal_logs")
-            .select(columns = Columns.raw("*, meals(*)"))
-            .decodeList<LoggedMeal>()
-    }
-
     suspend fun logMeals(meals: List<LoggedMealRequest>) {
         supabase.from("meal_logs").insert(meals)
     }
@@ -74,15 +67,5 @@ class MealRepo {
             }
             .decodeList<LoggedMeal>()
     }
-//
-//    suspend fun dayWiseLoggedMeal(){
-//        supabase
-//            .from("meal_logs")
-//            .select (columns = Columns.raw("*, meals(*)")){
-//                filter {
-//                    eq()
-//                }
-//            }
-//    }
-//
+
 }
